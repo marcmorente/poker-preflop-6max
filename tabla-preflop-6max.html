@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manos por posición · 6-max NL2</title>
+<style>
+:root{
+  --bg:#f6f6f2; --card:#ffffff; --ink:#1c2430; --soft:#566070; --line:#d3d6cf; --on:#1c2430; --on-ink:#ffffff;
+  --raise:#1b6b57; --raise-ink:#ffffff; --call:#f2bd52; --call-ink:#2b2005; --fold:#ecece6; --fold-ink:#66695f;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#14181e; --card:#1d232c; --ink:#eceff3; --soft:#a9b3c0; --line:#3a4450; --on:#eceff3; --on-ink:#14181e;
+  --raise:#2f9a7e; --raise-ink:#06140f; --call:#f2bd52; --call-ink:#2b2005; --fold:#29313c; --fold-ink:#98a2b0;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:18px 20px 40px}
+h1{font-size:22px;line-height:1.2;margin:0}
+h2{font-size:24px;line-height:1.2;margin:0}
+h3{font-size:18px;margin:0 0 2px}
+p{margin:0}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;margin-bottom:14px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--call);outline-offset:2px}
+button[aria-pressed=true]{background:var(--on);color:var(--on-ink);border-color:var(--on)}
+.pos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.pos button{padding:12px 4px;font-size:20px;font-weight:700}
+.sit{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 18px}
+.sit button{padding:9px 10px;font-size:15.5px;font-weight:600}
+.var{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 18px;padding-left:12px;border-left:3px solid var(--call)}
+.var button{padding:6px 12px;font-size:15px}
+.small{padding:7px 12px;font-size:15px}
+.view{display:grid;grid-template-columns:minmax(0,min(600px,max(380px,calc(100vh - var(--h,215px))))) minmax(250px,1fr);gap:28px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px;container-type:inline-size}
+.grid span{aspect-ratio:1;display:grid;place-items:center;border-radius:3px;font-size:2.75cqw;font-weight:600;background:var(--fold);color:var(--fold-ink);letter-spacing:-.02em}
+.grid .r,.tag.r{background:var(--raise);color:var(--raise-ink)}
+.grid .c,.tag.c{background:var(--call);color:var(--call-ink)}
+.info{display:grid;gap:16px}
+.block{display:grid;gap:6px;justify-items:start}
+.tag{display:inline-block;padding:3px 10px;border-radius:5px;font-weight:700;font-size:16px;background:var(--fold);color:var(--ink)}
+.list{font-size:18px;font-weight:600;line-height:1.5}
+.soft{color:var(--soft);font-size:16px}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:600}
+details ul{margin:10px 0 0;padding-left:20px;max-width:70ch} details li{margin-bottom:6px}
+#all{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:24px 20px}
+#all .soft{font-size:14px;margin-bottom:8px}
+@media (max-width:760px){
+  main{padding:14px 12px 32px}
+  .view{grid-template-columns:minmax(0,1fr);gap:18px}
+  .pos{gap:5px}.pos button{font-size:17px}
+}
+@media print{
+  :root{--bg:#fff;--card:#fff;--ink:#1c2430;--soft:#566070;--line:#d3d6cf;--raise:#1b6b57;--raise-ink:#fff;--fold:#ecece6;--fold-ink:#66695f}
+  @page{size:A4;margin:11mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pos,.sit,.var,#one,.small,details{display:none!important}
+  main{padding:0;max-width:none}
+  #all{display:grid!important;grid-template-columns:repeat(3,1fr);gap:12px}
+  #all section{break-inside:avoid} h3{font-size:14px} #all .soft{font-size:11px}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><h1>Manos por posición · cash 6-max NL2</h1><button class="small" id="toggle" aria-pressed="false">Ver todas juntas</button></div>
+<div class="pos" id="pos" role="group" aria-label="Tu posición"></div>
+<div class="sit" id="sit" role="group" aria-label="Qué ha pasado antes"></div>
+<div class="var" id="var" role="group" aria-label="Cómo es la resubida"></div>
+<div id="one" class="view"></div>
+<div id="all" hidden></div>
+<details>
+<summary>Cómo leer la tabla</summary>
+<ul>
+<li><b>Diagonal:</b> parejas. <b>Arriba a la derecha (s):</b> cartas del mismo palo. <b>Abajo a la izquierda (o):</b> cartas de distinto palo.</li>
+<li><b>El «+»</b> es esa mano o mejor: ATo+ es AT, AJ, AQ y AK de distinto palo. <b>T</b> es un 10.</li>
+<li><b>Orden al hablar antes del flop:</b> UTG, MP, CO, BTN, SB, BB.</li>
+<li><b>BB</b> en las cantidades son ciegas grandes: 9 BB son 0,18 $ en NL2.</li>
+<li><b>Si pagas una resubida con JJ o TT</b> y en el flop sale una carta más alta, paga como mucho una apuesta pequeña; si sigue apostando fuerte, tira.</li>
+<li><b>Teclado:</b> 1 a 6 cambian la posición; las flechas izquierda y derecha, la situación.</li>
+<li><b>Es para estudiar con PokerStars cerrado.</b></li>
+<li>Pensada para unas 100 ciegas. Guía simplificada, no la solución exacta de un solver. No sirve para spins.</li>
+</ul>
+</details>
+</main>
+<script>
+const R="AKQJT98765432", ix=c=>R.indexOf(c);
+function expand(txt){
+  const out=new Set();
+  for(const t of txt.split(/,\s*/).filter(Boolean)){
+    let m;
+    if(m=t.match(/^(.)\1(\+?)$/)){const i=ix(m[1]);for(let k=m[2]?0:i;k<=i;k++)out.add(R[k]+R[k]);}
+    else if(m=t.match(/^(.)\1-(.)\2$/)){const a=ix(m[1]),b=ix(m[2]);for(let k=Math.min(a,b);k<=Math.max(a,b);k++)out.add(R[k]+R[k]);}
+    else if(m=t.match(/^(.)(.)([so])(\+?)$/)){const h=ix(m[1]),l=ix(m[2]);for(let k=m[4]?h+1:l;k<=l;k++)out.add(m[1]+R[k]+m[3]);}
+    else throw new Error("Rango no válido: "+t);
+  }
+  return out;
+}
+const combos=h=>h.length===2?6:h[2]==="s"?4:12;
+const pct=set=>Math.round([...set].reduce((a,h)=>a+combos(h),0)/1326*100);
+
+const abrir=(r,quien)=>({t:"Nadie ha entrado",r,c:"",verb:"Sube",size:"Sube a <b>3 ciegas</b> (0,06 $). Si alguien entró solo pagando, añade 1 ciega por cada uno y juega manos algo más fuertes.",nota:quien,pct:true});
+const FUERTE="QQ+, AKs, AKo", ANCHA="TT+, AQs+, AKo";
+const x3="Resube al <b>triple</b> de su subida.", x4="Resube al <b>cuádruple</b> de su subida.";
+const vsPronto=(t,s)=>({t,r:FUERTE,c:"66-JJ, AQs, AJs, KQs",verb:"Resube",size:s});
+const BBpagaCO="22-99, A2s+, K9s+, Q9s+, J9s+, T8s+, 98s, 87s, 76s, ATo+, KJo+, QJo";
+const BBpaga="22-99, A2s+, K6s+, Q8s+, J8s+, T8s+, 97s+, 86s+, 76s, 65s, A8o+, KTo+, QTo+, JTo";
+const x23="Vuelve a subir a unas <b>2,3 veces</b> su resubida: si puso 9 BB, a unas 21.";
+const variante=(t,r,c,nota)=>({t,r,c,verb:"Vuelve a subir",size:x23,nota});
+const NUNCA="En el HUD: 3bp por debajo de 4, con unas 200 manos o más suyas. Cuando resube, suele tener una mano muy fuerte.";
+const V={
+ despues:variante("Hablas después que él",FUERTE,"JJ, TT, AQs","Después del flop verás qué hace él antes de decidir. Es tu caso si resubió SB o BB."),
+ antes:variante("Hablas antes que él",FUERTE,"","No pagues: JJ, TT y AQs también son fold. Es tu caso si resubió alguien que no es SB ni BB."),
+ antesSB:variante("Normal",FUERTE,"","Desde SB siempre hablas antes que BB después del flop. No pagues: JJ, TT y AQs también son fold."),
+ pequena:variante("Resube a 9 BB o menos y hablas después",FUERTE,"99-JJ, AQs, AJs, KQs","Es barato y verás qué hace él antes de decidir. Las parejas pequeñas, fold: solo ligan trío 1 de cada 8 veces."),
+ grande:variante("Resube a 13 BB o más",FUERTE,"JJ","Es demasiado caro para TT y AQs. Si hablas antes que él, JJ también es fold."),
+ grandeBTN:variante("Resube a 13 BB o más",FUERTE,"JJ","Es demasiado caro para TT y AQs."),
+ nunca:variante("Casi nunca resube","KK+","QQ, JJ, AKs, AKo",NUNCA+" Si hablas antes que él, JJ es fold."),
+ nuncaBTN:variante("Casi nunca resube","KK+","QQ, JJ, AKs, AKo",NUNCA),
+ nuncaSB:variante("Casi nunca resube","KK+","QQ, AKs, AKo",NUNCA+" JJ es fold: hablas antes que él.")
+};
+const T3="Subes y te resuben";
+const resubida={t:T3,comun:true,v:[V.despues,V.antes,V.pequena,V.grande,V.nunca]};
+const resubidaBTN={t:T3,comun:true,v:[V.despues,V.pequena,V.grandeBTN,V.nuncaBTN]};
+const resubidaSB={t:T3,comun:true,v:[V.antesSB,V.nuncaSB]};
+const cuatro={t:"Resubes y vuelven a subir",comun:true,r:"KK+",c:"QQ, AKs, AKo",verb:"All-in",verbC:"All-in solo si es muy agresivo",size:"",nota:"Contra los demás, QQ y AK también son fold. JJ, TT y AQs, siempre fold."};
+const dos={t:"Uno sube y otro resube",comun:true,r:FUERTE,c:"",verb:"Vuelve a subir",size:x23,nota:"Dos rivales muestran fuerza: no pagues, sube o tira."};
+const noPagues="Desde la ciega pequeña, resube o tira: casi nunca pagues.";
+const P={
+ UTG:[abrir("55+, A9s+, KTs+, QTs+, JTs, T9s, AJo+, KQo","Hablas el primero: juega pocas manos."),resubida],
+ MP:[abrir("44+, A9s+, KTs+, QTs+, J9s+, T9s, 98s, ATo+, KJo+","Hablas el segundo."),vsPronto("Subió UTG",x3),resubida,cuatro],
+ CO:[abrir("22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, A8o+, KTo+, QTo+, JTo","Justo antes del botón."),vsPronto("Subió UTG o MP",x3),dos,resubida,cuatro],
+ BTN:[abrir("22+, A2s+, K2s+, Q4s+, J7s+, T7s+, 96s+, 86s+, 75s+, 65s, 54s, A2o+, K9o+, Q9o+, J9o+, T9o","La mejor posición: hablas el último después del flop."),vsPronto("Subió UTG o MP",x3),
+   {t:"Subió CO",r:ANCHA,c:"22-99, ATs, AJs, KQs, QJs, JTs, AQo",verb:"Resube",size:x3},dos,resubidaBTN,cuatro],
+ SB:[abrir("22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, A5o+, KTo+, QTo+, JTo","Solo queda la ciega grande."),
+   {t:"Subió UTG o MP",r:FUERTE,c:"",verb:"Resube",size:x4,nota:noPagues},{t:"Subió CO o BTN",r:ANCHA,c:"",verb:"Resube",size:x4,nota:noPagues},dos,resubidaSB,cuatro],
+ BB:[vsPronto("Subió UTG o MP",x4),{t:"Subió CO",r:ANCHA,c:BBpagaCO,verb:"Resube",size:x4,nota:"Ya tienes 1 ciega puesta: pagas con más manos."},
+   {t:"Subió BTN",r:ANCHA,c:BBpaga,verb:"Resube",size:x4,nota:"El botón sube con muchas manos flojas: paga más que contra CO."},
+   {t:"Subió SB",r:ANCHA,c:BBpaga,verb:"Resube",size:x3,nota:"Después del flop hablarás el último."},dos,cuatro]
+};
+const names=Object.keys(P);
+function grid(s,label){
+  const a=expand(s.r),b=expand(s.c);let h=`<div class="grid" role="img" aria-label="${label}">`;
+  for(let i=0;i<13;i++)for(let j=0;j<13;j++){
+    const m=i===j?R[i]+R[i]:i<j?R[i]+R[j]+"s":R[j]+R[i]+"o";
+    h+=`<span class="${a.has(m)?"r":b.has(m)?"c":""}">${m}</span>`;
+  }
+  return h+"</div>";
+}
+const $=id=>document.getElementById(id);
+let p="UTG",k=0,q=0,todas=false;
+const saved=decodeURIComponent(location.hash.slice(1)).split("-");
+if(P[saved[0]]){p=saved[0];k=Math.min(Math.max(parseInt(saved[1])||0,0),P[p].length-1);const v=P[p][k].v;q=v?Math.min(Math.max(parseInt(saved[2])||0,0),v.length-1):0;}
+function draw(){
+  const base=P[p][k],s=base.v?base.v[q]:base;
+  $("var").innerHTML=base.v?base.v.map((x,i)=>`<button data-q="${i}" aria-pressed="${i===q}">${x.t}</button>`).join(""):"";
+  $("pos").innerHTML=names.map(n=>`<button data-p="${n}" aria-pressed="${n===p}">${n}</button>`).join("");
+  $("sit").innerHTML=P[p].map((x,i)=>`<button data-k="${i}" aria-pressed="${i===k}">${x.t}</button>`).join("");
+  $("one").innerHTML=grid(s,`${p}: ${base.t}, ${s.t}`)+`<div class="info"><div><h2>${p}</h2><p class="soft">${base.t}${base.v?`<br>${s.t}`:""}</p></div>
+   <div class="block"><span class="tag r">${s.verb}${s.pct?` · ${pct(expand(s.r))} % de las manos`:""}</span><p class="list">${s.r}</p></div>
+   ${s.c?`<div class="block"><span class="tag c">${s.verbC||"Paga"}</span><p class="list">${s.c}</p></div>`:""}
+   <div class="block"><span class="tag">Fold</span><p>Todo lo demás</p></div>
+   ${s.size?`<p>${s.size}</p>`:""}${s.nota?`<p class="soft">${s.nota}</p>`:""}</div>`;
+  for(const id of ["pos","sit","one"])$(id).hidden=todas;
+  $("var").hidden=todas||!base.v; $("one").style.setProperty("--h",base.v?"262px":"215px");
+  $("all").hidden=!todas; $("toggle").setAttribute("aria-pressed",todas); $("toggle").textContent=todas?"Volver a una posición":"Ver todas juntas";
+  try{history.replaceState(null,"","#"+p+"-"+k+(base.v?"-"+q:""))}catch(e){}
+}
+$("all").innerHTML=names.flatMap(n=>P[n].filter(s=>!s.comun).map(s=>`<section><h3>${n}</h3><p class="soft">${s.t}</p>${grid(s,n+": "+s.t)}</section>`))
+  .concat([...resubida.v.map(v=>({...v,h:T3})),{...dos,h:dos.t,t:"Desde CO, BTN, SB y BB"},{...cuatro,h:cuatro.t,t:"Verde: all-in. Amarillo: solo si es muy agresivo"}]
+   .map(s=>`<section><h3>${s.h}</h3><p class="soft">${s.t}</p>${grid(s,s.h+": "+s.t)}</section>`)).join("");
+const focusBack=(box,sel)=>{const b=$(box).querySelector(sel);if(b)b.focus();};
+$("pos").onclick=e=>{const b=e.target.closest("button");if(b){p=b.dataset.p;k=q=0;draw();focusBack("pos",`[data-p=${p}]`);}};
+$("sit").onclick=e=>{const b=e.target.closest("button");if(b){k=+b.dataset.k;q=0;draw();focusBack("sit",`[data-k="${k}"]`);}};
+$("var").onclick=e=>{const b=e.target.closest("button");if(b){q=+b.dataset.q;draw();focusBack("var",`[data-q="${q}"]`);}};
+$("toggle").onclick=()=>{todas=!todas;draw();};
+addEventListener("keydown",e=>{
+  if(todas||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.key>="1"&&e.key<="6"){p=names[e.key-1];k=q=0;draw();}
+  else if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const n=P[p].length;k=(k+(e.key==="ArrowRight"?1:n-1))%n;q=0;draw();e.preventDefault();}
+});
+draw();
+</script>
+</body>
+</html>
