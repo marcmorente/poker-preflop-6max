@@ -81,6 +81,8 @@ details ul{margin:10px 0 0;padding-left:20px;max-width:70ch} details li{margin-b
 <li><b>BB</b> en las cantidades son ciegas grandes: 9 BB son 0,18 $ en NL2.</li>
 <li><b>Si pagas una resubida con JJ o TT</b> y en el flop sale una carta más alta, paga como mucho una apuesta pequeña; si sigue apostando fuerte, tira.</li>
 <li><b>Teclado:</b> 1 a 6 cambian la posición; las flechas izquierda y derecha, la situación.</li>
+<li><b>Si alguien entró solo pagando (limpers):</b> en MP, CO, BTN y SB usa la pestaña «Alguien solo pagó» (sube con el rango de abrir de una posición antes a 4 BB, más 1 BB por cada pagador extra). En BB sube con el rango de UTG y pasa gratis con lo demás.</li>
+<li><b>Si uno sube y otros pagan antes que tú:</b> mira la fila de quien subió primero. En SB, resube o tira. En BB, paga solo con parejas y cartas del mismo palo (tira las de distinto palo). Si resubes, añade una vez la subida por cada pagador.</li>
 <li><b>Es para estudiar con PokerStars cerrado.</b></li>
 <li>Pensada para unas 100 ciegas. Guía simplificada, no la solución exacta de un solver. No sirve para spins.</li>
 </ul>
@@ -95,6 +97,7 @@ function expand(txt){
     if(m=t.match(/^(.)\1(\+?)$/)){const i=ix(m[1]);for(let k=m[2]?0:i;k<=i;k++)out.add(R[k]+R[k]);}
     else if(m=t.match(/^(.)\1-(.)\2$/)){const a=ix(m[1]),b=ix(m[2]);for(let k=Math.min(a,b);k<=Math.max(a,b);k++)out.add(R[k]+R[k]);}
     else if(m=t.match(/^(.)(.)([so])(\+?)$/)){const h=ix(m[1]),l=ix(m[2]);for(let k=m[4]?h+1:l;k<=l;k++)out.add(m[1]+R[k]+m[3]);}
+    else if(m=t.match(/^(.)(.)([so])-(.)(.)\3$/)){const h=ix(m[1]),a=ix(m[2]),b=ix(m[5]);if(m[1]!==m[4]||Math.min(a,b)<=h)throw new Error("Rango no válido: "+t);for(let k=Math.min(a,b);k<=Math.max(a,b);k++)out.add(m[1]+R[k]+m[3]);}
     else throw new Error("Rango no válido: "+t);
   }
   return out;
@@ -102,44 +105,56 @@ function expand(txt){
 const combos=h=>h.length===2?6:h[2]==="s"?4:12;
 const pct=set=>Math.round([...set].reduce((a,h)=>a+combos(h),0)/1326*100);
 
-const abrir=(r,quien)=>({t:"Nadie ha entrado",r,c:"",verb:"Sube",size:"Sube a <b>3 ciegas</b> (0,06 $). Si alguien entró solo pagando, añade 1 ciega por cada uno y juega manos algo más fuertes.",nota:quien,pct:true});
-const FUERTE="QQ+, AKs, AKo", ANCHA="TT+, AQs+, AKo";
+const R_UTG="55+, A9s+, KTs+, QTs+, JTs, T9s, AJo+, KQo";
+const R_MP="44+, A9s+, KTs+, QTs+, J9s+, T9s, 98s, ATo+, KJo+";
+const R_CO="22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, A8o+, KTo+, QTo+, JTo";
+const R_BTN="22+, A2s+, K2s+, Q4s+, J7s+, T7s+, 96s+, 86s+, 75s+, 65s, 54s, A2o+, K9o+, Q9o+, J9o+, T9o";
+const R_SB="22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, A5o+, KTo+, QTo+, JTo";
+const abrir=(r,quien)=>({t:"Nadie ha entrado",r,c:"",verb:"Sube",size:"Sube a <b>3 ciegas</b> (0,06 $); abrir a 2,5 ciegas (0,05 $) también vale. Si alguien entró solo pagando, mira la pestaña «Alguien solo pagó».",nota:quien,pct:true});
+const limp=(r,nota,fold)=>({t:"Alguien solo pagó",r,c:"",verb:"Sube",fold,size:"Sube a <b>4 ciegas</b> (0,08 $), más 1 ciega por cada pagador extra.",nota,pct:true,omitAll:true});
+const FUERTE="QQ+, AKs, AKo", ANCHA="TT+, AQs+, AKo", BB3B="99+, AQs+, KQs, AQo+";
 const x3="Resube al <b>triple</b> de su subida.", x4="Resube al <b>cuádruple</b> de su subida.";
-const vsPronto=(t,s)=>({t,r:FUERTE,c:"66-JJ, AQs, AJs, KQs",verb:"Resube",size:s});
-const BBpagaCO="22-99, A2s+, K9s+, Q9s+, J9s+, T8s+, 98s, 87s, 76s, ATo+, KJo+, QJo";
-const BBpaga="22-99, A2s+, K6s+, Q8s+, J8s+, T8s+, 97s+, 86s+, 76s, 65s, A8o+, KTo+, QTo+, JTo";
+const multiRes="Si alguien ya pagó antes y resubes, añade una vez la subida por cada pagador.";
+const bbMulti="Si otros ya pagaron antes, paga solo con parejas y cartas del mismo palo (tira las de distinto palo). Si resubes, añade una vez la subida por cada pagador.";
+const vsPronto=(t,s)=>({t,r:"JJ+, AKs, AKo",c:"66-TT, AQs, AJs, KQs",verb:"Resube",size:s,nota:"Si te vuelven a subir tras resubir con JJ, tira. "+multiRes});
+const BBpagaCO="22-99, A2s-AJs, K9s+, Q9s+, J9s+, T8s+, 98s, 87s, 76s, ATo-AQo, KJo+, QJo";
+const BBpaga="22-88, A2s-AJs, K6s-KJs, Q8s+, J8s+, T8s+, 97s+, 86s+, 76s, 65s, A8o-AJo, KTo+, QTo+, JTo";
 const x23="Vuelve a subir a unas <b>2,3 veces</b> su resubida: si puso 9 BB, a unas 21.";
 const variante=(t,r,c,nota)=>({t,r,c,verb:"Vuelve a subir",size:x23,nota});
 const NUNCA="En el HUD: 3bp por debajo de 4, con unas 200 manos o más suyas. Cuando resube, suele tener una mano muy fuerte.";
 const V={
- despues:variante("Hablas después que él",FUERTE,"JJ, TT, AQs","Después del flop verás qué hace él antes de decidir. Es tu caso si resubió SB o BB."),
- antes:variante("Hablas antes que él",FUERTE,"","No pagues: JJ, TT y AQs también son fold. Es tu caso si resubió alguien que no es SB ni BB."),
- antesSB:variante("Normal",FUERTE,"","Desde SB siempre hablas antes que BB después del flop. No pagues: JJ, TT y AQs también son fold."),
- pequena:variante("Resube a 9 BB o menos y hablas después",FUERTE,"99-JJ, AQs, AJs, KQs","Es barato y verás qué hace él antes de decidir. Las parejas pequeñas, fold: solo ligan trío 1 de cada 8 veces."),
- grande:variante("Resube a 13 BB o más",FUERTE,"JJ","Es demasiado caro para TT y AQs. Si hablas antes que él, JJ también es fold."),
- grandeBTN:variante("Resube a 13 BB o más",FUERTE,"JJ","Es demasiado caro para TT y AQs."),
+ despues:variante("Hablas después que él",FUERTE,"JJ, TT, AQs","Para resubidas normales (entre 3 y 4 veces tu subida). Después del flop verás qué hace él antes de decidir. Es tu caso si resubió SB o BB."),
+ antes:variante("Hablas antes que él (hasta el triple)",FUERTE,"JJ","Si resube hasta el triple de tu subida, paga con JJ; TT y AQs siguen siendo fold. Es tu caso si resubió alguien que no es SB ni BB."),
+ antesGrande:variante("Hablas antes que él (más del triple)",FUERTE,"","Si te resube más del triple hablando primero tras el flop, tira también JJ, TT y AQs."),
+ antesSB:variante("Hasta el triple de tu subida",FUERTE,"JJ, TT, AQs","Contra BB, si resube hasta el triple de tu subida (por ejemplo, a 9 BB si abriste a 3), paga con JJ, TT y AQs."),
+ antesSBGrande:variante("Más del triple de tu subida",FUERTE,"","Si BB resube más del triple hablando tú primero tras el flop, tira JJ, TT y AQs."),
+ pequena:variante("Resube hasta el triple y hablas después",FUERTE,"99-JJ, AQs, AJs, KQs","Es barato y verás qué hace él antes de decidir. Las parejas pequeñas, fold: solo ligan trío 1 de cada 8 veces."),
+ grande:variante("Resube más de 4 veces",FUERTE,"JJ","Es demasiado caro para TT y AQs. Si hablas antes que él, JJ también es fold."),
+ grandeBTN:variante("Resube más de 4 veces",FUERTE,"JJ","Es demasiado caro para TT y AQs."),
  nunca:variante("Casi nunca resube","KK+","QQ, JJ, AKs, AKo",NUNCA+" Si hablas antes que él, JJ es fold."),
  nuncaBTN:variante("Casi nunca resube","KK+","QQ, JJ, AKs, AKo",NUNCA),
  nuncaSB:variante("Casi nunca resube","KK+","QQ, AKs, AKo",NUNCA+" JJ es fold: hablas antes que él.")
 };
 const T3="Subes y te resuben";
-const resubida={t:T3,comun:true,v:[V.despues,V.antes,V.pequena,V.grande,V.nunca]};
+const resubida={t:T3,comun:true,v:[V.despues,V.antes,V.antesGrande,V.pequena,V.grande,V.nunca]};
 const resubidaBTN={t:T3,comun:true,v:[V.despues,V.pequena,V.grandeBTN,V.nuncaBTN]};
-const resubidaSB={t:T3,comun:true,v:[V.antesSB,V.nuncaSB]};
+const resubidaSB={t:T3,comun:true,v:[V.antesSB,V.antesSBGrande,V.nuncaSB]};
 const cuatro={t:"Resubes y vuelven a subir",comun:true,r:"KK+",c:"QQ, AKs, AKo",verb:"All-in",verbC:"All-in solo si es muy agresivo",size:"",nota:"Contra los demás, QQ y AK también son fold. JJ, TT y AQs, siempre fold."};
-const dos={t:"Uno sube y otro resube",comun:true,r:FUERTE,c:"",verb:"Vuelve a subir",size:x23,nota:"Dos rivales muestran fuerza: no pagues, sube o tira."};
-const noPagues="Desde la ciega pequeña, resube o tira: casi nunca pagues.";
+const dos={t:"Uno sube y otro resube",comun:true,r:FUERTE,c:"",verb:"Vuelve a subir",size:x23,nota:"Dos rivales muestran fuerza: no pagues, sube o tira. Si quien resube casi nunca resube (3bp por debajo de 4 en el HUD), sube solo con KK+."};
+const noPagues="Desde la ciega pequeña, resube o tira: nunca pagues, aunque otros ya hayan pagado. Si resubes con pagadores previos, añade una vez la subida por cada uno.";
 const P={
- UTG:[abrir("55+, A9s+, KTs+, QTs+, JTs, T9s, AJo+, KQo","Hablas el primero: juega pocas manos."),resubida],
- MP:[abrir("44+, A9s+, KTs+, QTs+, J9s+, T9s, 98s, ATo+, KJo+","Hablas el segundo."),vsPronto("Subió UTG",x3),resubida,cuatro],
- CO:[abrir("22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, A8o+, KTo+, QTo+, JTo","Justo antes del botón."),vsPronto("Subió UTG o MP",x3),dos,resubida,cuatro],
- BTN:[abrir("22+, A2s+, K2s+, Q4s+, J7s+, T7s+, 96s+, 86s+, 75s+, 65s, 54s, A2o+, K9o+, Q9o+, J9o+, T9o","La mejor posición: hablas el último después del flop."),vsPronto("Subió UTG o MP",x3),
-   {t:"Subió CO",r:ANCHA,c:"22-99, ATs, AJs, KQs, QJs, JTs, AQo",verb:"Resube",size:x3},dos,resubidaBTN,cuatro],
- SB:[abrir("22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, A5o+, KTo+, QTo+, JTo","Solo queda la ciega grande."),
-   {t:"Subió UTG o MP",r:FUERTE,c:"",verb:"Resube",size:x4,nota:noPagues},{t:"Subió CO o BTN",r:ANCHA,c:"",verb:"Resube",size:x4,nota:noPagues},dos,resubidaSB,cuatro],
- BB:[vsPronto("Subió UTG o MP",x4),{t:"Subió CO",r:ANCHA,c:BBpagaCO,verb:"Resube",size:x4,nota:"Ya tienes 1 ciega puesta: pagas con más manos."},
-   {t:"Subió BTN",r:ANCHA,c:BBpaga,verb:"Resube",size:x4,nota:"El botón sube con muchas manos flojas: paga más que contra CO."},
-   {t:"Subió SB",r:ANCHA,c:BBpaga,verb:"Resube",size:x3,nota:"Después del flop hablarás el último."},dos,cuatro]
+ UTG:[abrir(R_UTG,"Hablas el primero: juega pocas manos."),resubida],
+ MP:[abrir(R_MP,"Hablas el segundo."),limp(R_UTG,"Usa el rango de abrir de UTG."),vsPronto("Subió UTG",x3),resubida,cuatro],
+ CO:[abrir(R_CO,"Justo antes del botón."),limp(R_MP,"Usa el rango de abrir de MP."),vsPronto("Subió UTG o MP",x3),dos,resubida,cuatro],
+ BTN:[abrir(R_BTN,"La mejor posición: hablas el último después del flop."),limp(R_CO,"Usa el rango de abrir de CO."),vsPronto("Subió UTG o MP",x3),
+   {t:"Subió CO",r:"TT+, AQs+, AQo+",c:"66-99, ATs, AJs, KJs, KQs, QJs",verb:"Resube",size:x3,nota:multiRes},dos,resubidaBTN,cuatro],
+ SB:[abrir(R_SB,"Solo queda la ciega grande."),limp(R_UTG,"Usa el rango de abrir de UTG: hablarás primero tras el flop."),
+   {t:"Subió UTG o MP",r:"JJ+, AQs+, AKo",c:"",verb:"Resube",size:x4,nota:noPagues},{t:"Subió CO o BTN",r:"99+, ATs+, KJs+, AQo+",c:"",verb:"Resube",size:x4,nota:noPagues},dos,resubidaSB,cuatro],
+ BB:[limp(R_UTG,"Usa el rango de abrir de UTG por valor. Con todo lo demás, pasa gratis para ver el flop.","Pasa"),
+   {t:"Subió UTG o MP",r:FUERTE,c:"66-JJ, ATs-AQs, KTs+, QTs+, JTs, AQo",verb:"Resube",size:x4,nota:"Ya tienes 1 ciega puesta y cierras la acción: paga con dos cartas del mismo palo de 10 para arriba. "+bbMulti},
+   {t:"Subió CO",r:ANCHA,c:BBpagaCO,verb:"Resube",size:x4,nota:"Ya tienes 1 ciega puesta: pagas con más manos. "+bbMulti},
+   {t:"Subió BTN",r:BB3B,c:BBpaga,verb:"Resube",size:x4,nota:"El botón sube con muchas manos flojas: paga más que contra CO. "+bbMulti},
+   {t:"Subió SB",r:BB3B,c:BBpaga,verb:"Resube",size:x3,nota:"Después del flop hablarás el último."},dos,cuatro]
 };
 const names=Object.keys(P);
 function grid(s,label){
@@ -162,15 +177,15 @@ function draw(){
   $("one").innerHTML=grid(s,`${p}: ${base.t}, ${s.t}`)+`<div class="info"><div><h2>${p}</h2><p class="soft">${base.t}${base.v?`<br>${s.t}`:""}</p></div>
    <div class="block"><span class="tag r">${s.verb}${s.pct?` · ${pct(expand(s.r))} % de las manos`:""}</span><p class="list">${s.r}</p></div>
    ${s.c?`<div class="block"><span class="tag c">${s.verbC||"Paga"}</span><p class="list">${s.c}</p></div>`:""}
-   <div class="block"><span class="tag">Fold</span><p>Todo lo demás</p></div>
+   <div class="block"><span class="tag">${s.fold||"Fold"}</span><p>Todo lo demás</p></div>
    ${s.size?`<p>${s.size}</p>`:""}${s.nota?`<p class="soft">${s.nota}</p>`:""}</div>`;
   for(const id of ["pos","sit","one"])$(id).hidden=todas;
   $("var").hidden=todas||!base.v; $("one").style.setProperty("--h",base.v?"262px":"215px");
   $("all").hidden=!todas; $("toggle").setAttribute("aria-pressed",todas); $("toggle").textContent=todas?"Volver a una posición":"Ver todas juntas";
   try{history.replaceState(null,"","#"+p+"-"+k+(base.v?"-"+q:""))}catch(e){}
 }
-$("all").innerHTML=names.flatMap(n=>P[n].filter(s=>!s.comun).map(s=>`<section><h3>${n}</h3><p class="soft">${s.t}</p>${grid(s,n+": "+s.t)}</section>`))
-  .concat([...resubida.v.map(v=>({...v,h:T3})),{...dos,h:dos.t,t:"Desde CO, BTN, SB y BB"},{...cuatro,h:cuatro.t,t:"Verde: all-in. Amarillo: solo si es muy agresivo"}]
+$("all").innerHTML=names.flatMap(n=>P[n].filter(s=>!s.comun&&!s.omitAll).map(s=>`<section><h3>${n}</h3><p class="soft">${s.t}</p>${grid(s,n+": "+s.t)}</section>`))
+  .concat([...resubida.v.map(v=>({...v,h:T3})),{...V.antesSB,h:T3,t:"Desde SB · "+V.antesSB.t},{...dos,h:dos.t,t:"Desde CO, BTN, SB y BB"},{...cuatro,h:cuatro.t,t:"Verde: all-in. Amarillo: solo si es muy agresivo"}]
    .map(s=>`<section><h3>${s.h}</h3><p class="soft">${s.t}</p>${grid(s,s.h+": "+s.t)}</section>`)).join("");
 const focusBack=(box,sel)=>{const b=$(box).querySelector(sel);if(b)b.focus();};
 $("pos").onclick=e=>{const b=e.target.closest("button");if(b){p=b.dataset.p;k=q=0;draw();focusBack("pos",`[data-p=${p}]`);}};
